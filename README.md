@@ -796,23 +796,18 @@ Each example is a complete `~/.config/fish/conf.d/abbr_paths.fish`. The comments
 >
 > abbr_dir  f_   ~/.config/fish/
 > # f_  cdf  lsf  treef
-> 
 > abbr_dir  f_f  ~/.config/fish/functions/ --extra-suffix ff --editor 
 > # f_f  cdf_f cdff  lsf_f lsff  treef_f treeff  nvimf_f nvimff
-> 
 > abbr_dir  f_c  ~/.config/fish/completions/ --extra-suffix fc --editor
 > # f_c  cdf_c cdfc  lsf_c lsfc  treef_c treefc  nvimf_c nvimfc
->
 > abbr_dir  f_cd  ~/.config/fish/completions/ --extra-name f_d --editor --extra-suffix fd
 > # f_cd f_d  cdf_cd cdf_d cdfd  lsf_cd lsf_d lsfd  treef_cd treef_d treefd  nvimf_cd nvimf_d nvimfd
-> 
 > abbr_file f_cf ~/.config/fish/config.fish --extra-suffix fcf f
 > # f_cf  nvimf_cf nvimfcf nvimf  vf_cf vfcf vf  batf_cf batfcf batf
 > 
 > # nvim
 > abbr_dir  n_   ~/.config/nvim/
 > # n_  cdn  lsn  treen
-> 
 > abbr_file n_i  ~/.config/nvim/init.lua --extra-suffix ni n
 > # n_i  nvimn_i nvimni nvimn  vn_i vni vn  batn_i batni batn
 > 
@@ -825,7 +820,6 @@ Each example is a complete `~/.config/fish/conf.d/abbr_paths.fish`. The comments
 > # assets
 > abbr_dir  D_   ~/Downloads/
 > # D_  cdD  lsD  treeD
-> 
 > abbr_dir  P_   ~/Pictures/
 > # P_  cdP  lsP  treeP
 > 

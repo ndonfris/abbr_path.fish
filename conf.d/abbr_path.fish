@@ -1,6 +1,6 @@
 #   AUTHOR:     Nick Donfris | @ndonfris
 #  LICENSE:     MIT
-#  VERSION:     2.0.0
+#  VERSION:     1.1.0
 #     REPO:     https://github.com/ndonfris/abbr_path.fish
 
 # ┌─────────┐
@@ -193,22 +193,46 @@ function abbr_path -d 'creates an abbr named $argv[1], that allows path $argv[2]
     # value until the next switch, which `argparse` can't express on its own. So the arguments are
     # first rewritten into one `--switch=value` per value (`__abbr_path_expand_lists`), and then
     # parsed by `argparse`. Comma separated values (`--command=cd,ls`) are split after parsing.
-    set -l spec help version tilde warn-missing-slash cd \
+    # (`warn-folders-missing-slash` is a hidden v1 alias of `warn-missing-slash`: not in completions
+    # or `--help`, kept so configs that used it keep working)
+    set -l spec help version tilde warn-missing-slash warn-folders-missing-slash cd \
         'extra-name=+' 'extra-suffix=+' 'command=+' 'editor=*' \
         'anywhere-regex=!__abbr_path_validate_regex' \
         'suffix-strip-regex=!__abbr_path_validate_regex' \
         'add-cd-abbr=*' 'add-editor-abbr=*'
 
-    # $ABBR_PATH_DEFAULT_OPTS is rewritten on its own (so a trailing list switch in it can't take
-    # <NAME> as a value), checked to hold only switches, and parsed first so the call's values win
-    set -l args (__abbr_path_expand_lists $argv | string split0)
-    set -l defaults (__abbr_path_expand_lists $ABBR_PATH_DEFAULT_OPTS | string split0)
-    begin # block scope: this check's `argparse` must not leave $argv or $_flag_* behind
-        argparse -n 'abbr_path ($ABBR_PATH_DEFAULT_OPTS)' --strict-longopts --max-args=0 $spec -- $defaults
+    # v1 compatibility: v1.0.0 silently ignored unknown switches and arguments after <NAME> <PATH>.
+    # They are still ignored (with a warning), never an error, so `argparse` runs with
+    # `--ignore-unknown`, which leaves them in $argv. It also drops a `--`, so everything after the
+    # call's first `--` is split off beforehand: those tokens are always arguments, never switches.
+    set -l args
+    set -l after_dashes
+    set -l seen_dashes
+    for tok in (__abbr_path_expand_lists $argv | string split0)
+        if set -q seen_dashes[1]
+            set -a after_dashes $tok
+        else if test "$tok" = --
+            set seen_dashes 1
+        else
+            set -a args $tok
+        end
     end
-    or return 1
 
-    argparse -n abbr_path --strict-longopts --max-args=2 $spec -- $defaults $args
+    # $ABBR_PATH_DEFAULT_OPTS is rewritten on its own (so a trailing list switch in it can't take
+    # <NAME> as a value), checked on its own (so its errors name it), and parsed first so the
+    # call's values win. Anything in it that isn't a known switch is dropped (and warned about).
+    set -l defaults (__abbr_path_expand_lists $ABBR_PATH_DEFAULT_OPTS | string split0)
+    set -l ignored_defaults
+    begin # block scope: this check's `argparse` must not leave $argv or $_flag_* behind
+        argparse -n 'abbr_path ($ABBR_PATH_DEFAULT_OPTS)' --ignore-unknown --strict-longopts $spec -- $defaults
+        or return 1
+        set ignored_defaults $argv
+    end
+    for tok in $ignored_defaults
+        set -e defaults[(contains -i -- $tok $defaults)[1]]
+    end
+
+    argparse -n abbr_path --ignore-unknown --strict-longopts $spec -- $defaults $args
     or return 1
 
     if set -q _flag_help
@@ -221,14 +245,30 @@ function abbr_path -d 'creates an abbr named $argv[1], that allows path $argv[2]
         return 0
     end
 
-    if test (count $argv) -ne 2
-        echo "abbr_path: expected '<NAME> <PATH>', got: $argv" >&2
+    # what `argparse` didn't recognize: unknown switches, and the call's arguments
+    set -l unknown (string match -r -- '^-.+' $argv)
+    set -l positional (string match -rv -- '^-.+' $argv) $after_dashes
+
+    if test (count $positional) -lt 2
+        echo "abbr_path: expected '<NAME> <PATH>', got: $positional" >&2
         echo "           (see `abbr_path --help`)" >&2
         return 1
     end
 
-    set -l name $argv[1]
-    set -l path $argv[2]
+    set -l name $positional[1]
+    set -l path $positional[2]
+
+    for tok in $ignored_defaults
+        echo "abbr_path $name: ignoring '$tok' in \$ABBR_PATH_DEFAULT_OPTS (not a known switch)" >&2
+    end
+    for tok in $unknown
+        echo "abbr_path $name: ignoring unknown option '$tok'" >&2
+    end
+    for tok in $positional[3..]
+        echo "abbr_path $name: ignoring extra argument '$tok' (expected '<NAME> <PATH>')" >&2
+    end
+
+    set -q _flag_warn_folders_missing_slash && set -l _flag_warn_missing_slash $_flag_warn_folders_missing_slash
 
     # legacy (v1) switches: `--add-cd-abbr[=NAME,...]` == `--cd --extra-suffix NAME,...`
     #                       `--add-editor-abbr[=NAME,...]` == `--editor --extra-suffix NAME,...`
@@ -365,7 +405,7 @@ end
 # the single source of the plugin version, printed by `abbr_path --version` (keep the header's
 # `VERSION:` comment in step)
 function __abbr_path_version -d "helper to `abbr_path` plugin `ndonfris/abbr_path.fish`"
-    echo 2.0.0
+    echo 1.1.0
 end
 
 function __abbr_path_help -d "helper to `abbr_path` plugin `ndonfris/abbr_path.fish`"
