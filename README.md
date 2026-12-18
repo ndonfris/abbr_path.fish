@@ -784,6 +784,15 @@ Each example is a complete `~/.config/fish/conf.d/abbr_paths.fish`. The comments
 > end
 > 
 > # fish
+> abbr_dir  F_   "$__fish_data_dir/"
+> # F_  cdF  lsF  treeF
+> abbr_dir  F_f   "$__fish_data_dir/functions/"
+> # F_f  cdF_f  lsF_f  treeF_f
+> abbr_dir  F_c   "$__fish_data_dir/completions/"
+> # F_c  cdF_c  lsF_c  treeF_c
+> abbr_dir  F_cd   "$__fish_data_dir/conf.d/"
+> # F_cd  cdF_cd  lsF_cd  treeF_cd
+>
 > abbr_dir  f_   ~/.config/fish/
 > # f_  cdf  lsf  treef
 > 
@@ -792,6 +801,9 @@ Each example is a complete `~/.config/fish/conf.d/abbr_paths.fish`. The comments
 > 
 > abbr_dir  f_c  ~/.config/fish/completions/ --extra-suffix fc --editor
 > # f_c  cdf_c cdfc  lsf_c lsfc  treef_c treefc  nvimf_c nvimfc
+>
+> abbr_dir  f_cd  ~/.config/fish/completions/ --extra-name f_d --editor --extra-suffix fd
+> # f_cd f_d  cdf_cd cdf_d cdfd  lsf_cd lsf_d lsfd  treef_cd treef_d treefd  nvimf_cd nvimf_d nvimfd
 > 
 > abbr_file f_cf ~/.config/fish/config.fish --extra-suffix fcf f
 > # f_cf  nvimf_cf nvimfcf nvimf  vf_cf vfcf vf  batf_cf batfcf batf
