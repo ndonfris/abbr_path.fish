@@ -757,7 +757,7 @@ Each example is a complete `~/.config/fish/conf.d/abbr_paths.fish`. The comments
 
 </details>
 
-<details>
+<details open>
 <summary> using helper functions for folders and files<a id='helper-functions-example' /></summary>
 
 > Two small wrappers keep every folder (and every file) using the **same group of switches**, so each line only needs `<NAME> <PATH>`. Any extra switches given to a helper are passed through to `abbr_path`:
@@ -774,18 +774,14 @@ Each example is a complete `~/.config/fish/conf.d/abbr_paths.fish`. The comments
 > end
 > 
 > # folders: <NAME> anywhere, plus `cd`, `ls` and `tree` abbrs
-> function abbr_dir -a name path -d '`abbr_path` for a folder'
+> function abbr_dir -a name path -d '`abbr_path` for a folder' -w abbr_path
 >     abbr_path $name $path $argv[3..] --tilde --warn-missing-slash --cd --command ls tree
 > end
 > 
 > # files: <NAME> anywhere, plus `$EDITOR`, `v` (runs $EDITOR) and `bat` abbrs
-> function abbr_file -a name path -d '`abbr_path` for a file'
+> function abbr_file -a name path -d '`abbr_path` for a file' -w abbr_path
 >     abbr_path $name $path $argv[3..] --tilde --editor v --command bat
 > end
-> 
-> # both helpers complete exactly like `abbr_path`
-> complete -c abbr_dir -w abbr_path
-> complete -c abbr_file -w abbr_path
 > 
 > # fish
 > abbr_dir  f_   ~/.config/fish/
