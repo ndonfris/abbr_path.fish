@@ -56,7 +56,7 @@ fisher install ndonfris/abbr_path.fish
 ```
 
 <details>
-<summary>Manual installation (without fisher)</summary>
+<summary><samp>Manual installation (curl)</samp> <img align="right" src="assets/click-to-expand.svg" alt="click to expand"></summary>
 
 ```fish
 curl -L https://raw.githubusercontent.com/ndonfris/abbr_path.fish/master/conf.d/abbr_path.fish \
@@ -106,7 +106,7 @@ the next switch, or comma separated values via `--option=a,b`.
 
 <blockquote>
 <details>
-<summary><samp>❯ abbr_path --help</samp><a id='help'><img align="right" src="assets/click-to-expand.svg" alt="click to expand the full help output"></a></summary>
+<summary><samp>❯ abbr_path --help</samp><a id='help'><img align="right" src="assets/click-to-expand.svg" alt="click to expand"></a></summary>
 
 <!-- markdownlint-disable MD040-->
 <!-- CMDSYNC codeblock: fish --no-config -c 'source conf.d/abbr_path.fish; abbr_path --help' -->
@@ -274,8 +274,8 @@ abbr_path V_    '~/Videos/' --cd --extra-name v_
 > Directory paths read best with a trailing `/`, since fish completes *into* them naturally,
 > so `f_⇥` becomes `~/.config/fish/` ready for the next path segment.
 
-> [!NOTE]
-> for an even better example of how easy it is to scale abbr's using this plugin, checkout [the example using helper functions](#helper-functions-example)
+> [!IMPORTANT]
+> For an **even better example** checkout the [<b><var>config using helper functions</var></b>](#helper-functions-example)
 
 ### Prevent PATH expansion with `--tilde` flag <a id="tilde"/>
 
@@ -393,7 +393,8 @@ Each name has the first match of `--suffix-strip-regex REGEX` removed to make it
 
 #### Filtering anywhere abbrs with `--anywhere-regex` <a id='anywhere-regex'></a>
 
-`--anywhere-regex REGEX` limits which names (`<NAME>` and `--extra-name`) get an **anywhere** abbr.
+Switch `--anywhere-regex REGEX` limits which names (`<NAME>` and `--extra-name`) get an **anywhere** abbr.
+
 Names that don't match are **not dropped**: they're still used as command abbr suffixes.
 
 This is for short names that are useful after a command, but would get in the way if they expanded anywhere on the commandline (`do` is a real word you'd type in a `for` loop!):
@@ -553,7 +554,7 @@ abbr_path R_ '~/repos/' --cd
 Each example is a complete `~/.config/fish/conf.d/abbr_paths.fish`. The comments after each call list the abbreviations it creates (assuming `$EDITOR` is `nvim`).
 
 <details>
-<summary> simple <code>conf.d/abbr_paths.fish</code><a id='simple-example' /></summary>
+<summary> simple <code>conf.d/abbr_paths.fish</code><a id='simple-example' /><img align="right" src="assets/click-to-expand.svg" alt="click to expand"></summary>
 
 > ```fish
 > ## ~/.config/fish/conf.d/abbr_paths.fish
@@ -593,7 +594,7 @@ Each example is a complete `~/.config/fish/conf.d/abbr_paths.fish`. The comments
 </details>
 
 <details>
-<summary> using universal variables with <code>conf.d/abbr_paths.fish</code><a id='universal-variables-example' /></summary>
+<summary> using universal variables with <code>conf.d/abbr_paths.fish</code><a id='universal-variables-example' /><img align="right" src="assets/click-to-expand.svg" alt="click to expand"></summary>
 
 > Universal variables persist across shells, so set them **once** in an interactive session instead of in the file (a `set -U` in `conf.d/` would rewrite them on every shell startup):
 >
@@ -645,7 +646,7 @@ Each example is a complete `~/.config/fish/conf.d/abbr_paths.fish`. The comments
 </details>
 
 <details>
-<summary> more commands with <code>--command</code> and editor aliases<a id='commands-example' /></summary>
+<summary> more commands with <code>--command</code> and editor aliases<a id='commands-example' /><img align="right" src="assets/click-to-expand.svg" alt="click to expand"></summary>
 
 > Folders get `cd`, `ls` and `tree` abbrs, and files get `$EDITOR` (plus `v`/`e` aliases, which
 > still run `$EDITOR`) and `bat` abbrs:
@@ -700,7 +701,7 @@ Each example is a complete `~/.config/fish/conf.d/abbr_paths.fish`. The comments
 </details>
 
 <details>
-<summary> naming rules with <code>--anywhere-regex</code> and <code>--suffix-strip-regex</code><a id='naming-rules-example' /></summary>
+<summary> naming rules with <code>--anywhere-regex</code> and <code>--suffix-strip-regex</code><a id='naming-rules-example' /><img align="right" src="assets/click-to-expand.svg" alt="click to expand"></summary>
 
 > Rules in `$ABBR_PATH_DEFAULT_OPTS` apply to every call. Here a name only expands **anywhere** when it contains an `_`, or exactly one uppercase letter. Plain words like `fish` or `do` are still used for command abbrs, but never expand in the middle of a commandline:
 >
@@ -758,7 +759,7 @@ Each example is a complete `~/.config/fish/conf.d/abbr_paths.fish`. The comments
 </details>
 
 <details open>
-<summary> using helper functions for folders and files<a id='helper-functions-example' /></summary>
+<summary> using helper functions for grouping folders and files together<a id='helper-functions-example' /> <img align="right" src="assets/click-to-expand.svg" alt="click to expand"></summary>
 
 > Two small wrappers keep every folder (and every file) using the **same group of switches**, so each line only needs `<NAME> <PATH>`. Any extra switches given to a helper are passed through to `abbr_path`:
 >
@@ -850,17 +851,20 @@ That's the whole trick: no background process, no shell hooks.
 
 ## Uninstalling
 
+<blockquote>
 <details>
-<summary><code>fisher</code> installation</summary>
+<summary><samp>fisher removal</samp><img align="right" src="assets/click-to-expand.svg" alt="click to expand"></summary>
 
 ```fish
 fisher remove ndonfris/abbr_path.fish
 ```
 
 </details>
+</blockquote>
 
+<blockquote>
 <details>
-<summary><code>curl</code> installation</summary>
+<summary><samp>curl removal</samp><img align="right" src="assets/click-to-expand.svg" alt="click to expand"></summary>
 
 ```fish
 emit abbr_path_uninstall
@@ -868,10 +872,10 @@ rm -f ~/.config/fish/conf.d/abbr_path.fish
 ```
 
 </details>
+</blockquote>
 
 > [!IMPORTANT]
-> Remove any saved `abbr_path` calls from your config **before** uninstalling, otherwise fish
-> will try to run a command that no longer exists on startup. To find them:
+> Remove any saved `abbr_path` calls from your config **before** uninstalling, otherwise fish will try to run a command that no longer exists on startup. To find them:
 >
 > ```fish
 > cd ~/.config/fish/ && grep -rE 'abbr_path' **/*.fish
@@ -881,9 +885,7 @@ rm -f ~/.config/fish/conf.d/abbr_path.fish
 
 Contributions are welcome! Please [open an issue](https://github.com/ndonfris/abbr_path.fish/issues) or submit a pull request.
 
-The [Usage](#usage) help text is generated from `abbr_path --help` by
-[`cmdsync`](https://www.npmjs.com/package/cmdsync). Enable the pre-commit hook that keeps it up to
-date with:
+The [Usage](#usage) help text is generated from `abbr_path --help` by [`cmdsync`](https://www.npmjs.com/package/cmdsync). Enable the pre-commit hook that keeps it up to date with:
 
 ```fish
 git config core.hooksPath .githooks
