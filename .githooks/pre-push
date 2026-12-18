@@ -1,0 +1,28 @@
+#!/bin/sh
+# Refuse to push a `vX.Y.Z` tag whose conf.d/abbr_path.fish reports a different version, so a tag
+# made by hand with `git tag` can't point at source with a stale `abbr_path --version`.
+# (bump `__abbr_path_version` and the header's `VERSION:` comment in the tagged commit.)
+#
+# git passes one line per pushed ref on stdin: <local ref> <local sha> <remote ref> <remote sha>
+
+status=0
+while read -r local_ref local_sha remote_ref remote_sha; do
+    case "$local_ref" in
+        refs/tags/v[0-9]*) ;;
+        *) continue ;;
+    esac
+    # a deleted ref has an all-zero sha
+    case "$local_sha" in *[!0]*) ;; *) continue ;; esac
+
+    tag=${local_ref#refs/tags/}
+    want=${tag#v}
+    have=$(git show "$local_sha:conf.d/abbr_path.fish" 2>/dev/null |
+        sed -n '/^function __abbr_path_version/,/^end/ s/^ *echo \([0-9][0-9.]*\).*/\1/p')
+    if [ "$have" != "$want" ]; then
+        echo "pre-push: tag $tag points at source whose version is '${have:-unknown}', not '$want'." >&2
+        echo "          Delete it (git tag -d $tag), bump the version in conf.d/abbr_path.fish, commit," >&2
+        echo "          and tag again (or run 'git release $want' if you set up that local alias)." >&2
+        status=1
+    fi
+done
+exit $status
