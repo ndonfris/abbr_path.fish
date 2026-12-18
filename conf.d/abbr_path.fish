@@ -1,6 +1,6 @@
 #   AUTHOR:     Nick Donfris | @ndonfris
 #  LICENSE:     MIT
-#  VERSION:     1.0.0
+#  VERSION:     2.0.0
 #     REPO:     https://github.com/ndonfris/abbr_path.fish
 
 # ┌─────────┐
@@ -114,21 +114,21 @@ function _abbr_path_completion_commands -d 'abbr_path.fish completion helper for
 end
 
 # Condition for offering a switch: only after <NAME> <PATH>, at most once (list switches take
-# every value until the next switch, so repeating one is never needed), and never after --help.
-# Passing no switch name only checks the position and --help.
+# every value until the next switch, so repeating one is never needed), and never after --help or
+# --version. Passing no switch name only checks the position, --help and --version.
 function _abbr_path_completion_allow_switch -a flag -d 'abbr_path.fish completion helper'
     set -l tokens (commandline -opc)[2..]
     test (count $tokens) -ge 2 || return 1
     for tok in $tokens[3..]
         switch $tok
-            case -- --help '--help=*' "--$flag" "--$flag=*"
+            case -- --help '--help=*' --version '--version=*' "--$flag" "--$flag=*"
                 return 1
         end
     end
     return 0
 end
 
-# Condition for offering `--help`: only when no other switch has been used yet
+# Condition for offering `--help`/`--version`: only when no other switch has been used yet
 function _abbr_path_completion_allow_help -d 'abbr_path.fish completion helper'
     not string match -q -- '-*' (commandline -opc)[2..]
 end
@@ -172,6 +172,7 @@ complete -c abbr_path -n '_abbr_path_completion_allow_switch warn-missing-slash'
 complete -c abbr_path -n '_abbr_path_completion_allow_switch; and string match -q -- "--add*" (commandline -ct)' -l add-cd-abbr     -d '(legacy) same as `--cd`; `=NAME` adds `--extra-suffix NAME`'
 complete -c abbr_path -n '_abbr_path_completion_allow_switch; and string match -q -- "--add*" (commandline -ct)' -l add-editor-abbr -d '(legacy) same as `--editor`; `=NAME` adds `--extra-suffix NAME`'
 complete -c abbr_path -n '_abbr_path_completion_allow_help'                      -l help               -d 'show help message'
+complete -c abbr_path -n '_abbr_path_completion_allow_help'                      -l version            -d 'show version'
 
 # ---------------------------------------------------------------------------------------
 
@@ -192,7 +193,7 @@ function abbr_path -d 'creates an abbr named $argv[1], that allows path $argv[2]
     # value until the next switch, which `argparse` can't express on its own. So the arguments are
     # first rewritten into one `--switch=value` per value (`__abbr_path_expand_lists`), and then
     # parsed by `argparse`. Comma separated values (`--command=cd,ls`) are split after parsing.
-    set -l spec help tilde warn-missing-slash cd \
+    set -l spec help version tilde warn-missing-slash cd \
         'extra-name=+' 'extra-suffix=+' 'command=+' 'editor=*' \
         'anywhere-regex=!__abbr_path_validate_regex' \
         'suffix-strip-regex=!__abbr_path_validate_regex' \
@@ -212,6 +213,11 @@ function abbr_path -d 'creates an abbr named $argv[1], that allows path $argv[2]
 
     if set -q _flag_help
         __abbr_path_help
+        return 0
+    end
+
+    if set -q _flag_version
+        echo "abbr_path, version $(__abbr_path_version)"
         return 0
     end
 
@@ -356,6 +362,12 @@ function __abbr_path_add_prefixed -a prefix command path -d "helper to `abbr_pat
     end
 end
 
+# the single source of the plugin version, printed by `abbr_path --version` (keep the header's
+# `VERSION:` comment in step)
+function __abbr_path_version -d "helper to `abbr_path` plugin `ndonfris/abbr_path.fish`"
+    echo 2.0.0
+end
+
 function __abbr_path_help -d "helper to `abbr_path` plugin `ndonfris/abbr_path.fish`"
     echo "abbr_path <NAME> <PATH> [...OPTIONS]"
     echo ""
@@ -387,6 +399,7 @@ function __abbr_path_help -d "helper to `abbr_path` plugin `ndonfris/abbr_path.f
     echo "   --warn-missing-slash     warn when a folder PATH is missing its trailing '/'"
     echo ""
     echo "   --help                   show this help message"
+    echo "   --version                show the abbr_path version"
     echo ""
     echo "LEGACY:"
     echo "   --add-cd-abbr[=NAME,...]      same as '--cd --extra-suffix NAME,...'"

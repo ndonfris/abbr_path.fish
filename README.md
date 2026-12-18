@@ -141,6 +141,7 @@ PATH:
    --warn-missing-slash     warn when a folder PATH is missing its trailing '/'
 
    --help                   show this help message
+   --version                show the abbr_path version
 
 LEGACY:
    --add-cd-abbr[=NAME,...]      same as '--cd --extra-suffix NAME,...'
