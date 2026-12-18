@@ -4,8 +4,8 @@
 
 </h1>
 
-![abbr_path.fish demo](assets/demo4-2.new.gif)
-<b><sub><sup>Turn your most-used paths into abbreviations that expand _anywhere_ on the command line.</sup></sub></b>
+<img src="assets/demo4-2.narrow.gif" alt="abbr_path.fish demo" width="100%">
+<b><sub><sup>Turn your most-used paths into abbreviations that expand <i>anywhere</i> on the command line.</sup></sub></b>
 
 </div>
 
@@ -220,7 +220,7 @@ Now `f_` expands to `~/.config/fish/` wherever it appears:
 
 <!-- GIF: expanding a file abbreviation into different commands.
      Suggested file: assets/files.gif -->
-![File abbreviations](assets/abbr_path_f_test_no_exit.gif)
+<img src="assets/abbr_path_f_test_no_exit.narrow.gif" alt="File abbreviations" width="100%">
 
 ```fish
 abbr_path f_cf '~/.config/fish/config.fish'
@@ -300,7 +300,7 @@ Pass `--cd` and `abbr_path` creates an **extra, companion abbreviation** for jum
 
 <!-- GIF: `cdf⇥` expanding to `cd ~/.config/fish/` and changing directory.
      Suggested file: assets/add-cd-abbr.gif -->
-![cd shortcut](assets/cdf.new.gif)
+<img src="assets/cdf.narrow.gif" alt="cd shortcut" width="100%">
 
 ```fish
 abbr_path f_ '~/.config/fish/' --cd
@@ -549,8 +549,7 @@ abbr_path R_ '~/repos/' --cd
 
 ## Example Configs
 
-Each example is a complete `~/.config/fish/conf.d/abbr_paths.fish`. The comments after each call
-list the abbreviations it creates (assuming `$EDITOR` is `nvim`).
+Each example is a complete `~/.config/fish/conf.d/abbr_paths.fish`. The comments after each call list the abbreviations it creates (assuming `$EDITOR` is `nvim`).
 
 <details>
 <summary> simple <code>conf.d/abbr_paths.fish</code><a id='simple-example' /></summary>
