@@ -52,7 +52,7 @@
 # └─────────────────────┘
 
 # set -Ux ABBR_PATH_EDITOR 'nvim'
-# set -Ux ABBR_PATH_DEFAULT_OPTS --tilde --warn-folders-missing-slash
+# set -Ux ABBR_PATH_DEFAULT_OPTS --tilde --warn-missing-slash
 
 # ---------------------------------------------------------------------------------------
 
@@ -60,15 +60,118 @@
 # │ completion │
 # └────────────┘
 
+# HELPERS
+# ---------------------------------------------------------------------------------------
+# >_ abbr_path <NAME> <PATH> <OPTS?...> # `_abbr_path_completion_name_token` helper outputs <NAME>
+function _abbr_path_completion_name_token -d 'abbr_path.fish completion helper to get `abbr_path <NAME>` from commandline'
+    set -l tokens (commandline -xpc)
+    test (count $tokens) -gt 1 && echo $tokens[2]
+end
+
+# Prints the values already given to the list switch(es) named in $argv, parsed the same way
+# `abbr_path` parses them (every value until the next switch, or `--switch=a,b`):
+# >_ abbr_path f_ ~/ --command cd ls --tilde --command=tree
+# >_ _abbr_path_completion_used_values command   # cd, ls, tree
+function _abbr_path_completion_used_values -d 'abbr_path.fish completion helper'
+    set -l current ''
+    for tok in (commandline -xpc)[4..]
+        if string match -q -- '-*' $tok
+            set -l kv (string split -m 1 -- = $tok)
+            set current (string replace -r -- '^--' '' $kv[1])
+            if set -q kv[2]
+                contains -- $current $argv && string split -n -- , $kv[2]
+                set current ''
+            end
+        else if contains -- $current $argv
+            string split -n -- , $tok
+        end
+    end
+end
+
+# Every prefix of `abbr_path <NAME>` (longest first), minus names already given to
+# `--extra-name`/`--extra-suffix`:
+# >_ abbr_path abcd ~/ --extra-name abc <TAB>    # abcd, ab, a
+function _abbr_path_completion_names -d 'abbr_path.fish completion helper for `--extra-name`/`--extra-suffix` values'
+    set -l name (_abbr_path_completion_name_token)
+    set -l used (_abbr_path_completion_used_values extra-name extra-suffix)
+    for i in (seq (string length -- "$name") -1 1)
+        set -l prefix (string sub -l $i -- "$name")
+        contains -- $prefix $used
+        or printf "%s\t%s\n" $prefix 'prefix of `abbr_path <NAME>`'
+    end
+end
+
+# Command names, minus commands already given to `--command` (and `cd`, when `--cd` was used)
+function _abbr_path_completion_commands -d 'abbr_path.fish completion helper for `--command` values'
+    set -l used (_abbr_path_completion_used_values command)
+    __fish_seen_argument -l cd && set -a used cd
+    if not set -q used[1]
+        __fish_complete_command
+        return
+    end
+    set -l pattern (string join '|' -- (string escape --style=regex -- $used))
+    __fish_complete_command | string match -rv -- "^(?:$pattern)(?:\t|\$)"
+end
+
+# Condition for offering a switch: only after <NAME> <PATH>, at most once (list switches take
+# every value until the next switch, so repeating one is never needed), and never after --help.
+# Passing no switch name only checks the position and --help.
+function _abbr_path_completion_allow_switch -a flag -d 'abbr_path.fish completion helper'
+    set -l tokens (commandline -opc)[2..]
+    test (count $tokens) -ge 2 || return 1
+    for tok in $tokens[3..]
+        switch $tok
+            case -- --help '--help=*' "--$flag" "--$flag=*"
+                return 1
+        end
+    end
+    return 0
+end
+
+# Condition for offering `--help`: only when no other switch has been used yet
+function _abbr_path_completion_allow_help -d 'abbr_path.fish completion helper'
+    not string match -q -- '-*' (commandline -opc)[2..]
+end
+
+# True when the last switch before the cursor is `--$flag`, i.e. a list switch that is still
+# collecting space separated values:
+# >_ abbr_path f_ ~/ --command cd ls <TAB>   # `_abbr_path_in_list command` is true
+function _abbr_path_in_list -a flag -d 'abbr_path.fish completion helper'
+    set -l tokens (commandline -opc)[4..]
+    for tok in $tokens[-1..1]
+        if string match -q -- '-*' $tok
+            test "$tok" = "--$flag"
+            return
+        end
+    end
+    return 1
+end
+
 # Disable default file completions
 complete -c abbr_path -f
 # Second argument: complete directories (will automatically include trailing /)
-complete -c abbr_path -n 'test (count (commandline -opc)) -ge 2' -a '(__fish_complete_directories)'
-complete -c abbr_path -n 'test (count (commandline -opc)) -ge 3' -l tilde -d 'use tilde for home directory path expansion'
-complete -c abbr_path -n 'test (count (commandline -opc)) -ge 3' -l add-cd-abbr -d 'create a cd$name abbr'
-complete -c abbr_path -n 'test (count (commandline -opc)) -ge 3' -l add-editor-abbr -d 'create a $EDITOR$name abbr'
-complete -c abbr_path -n 'test (count (commandline -opc)) -ge 3' -l warn-missing-slash -d 'show a warning if `abbr_path <NAME> <PATH>` PATH was missing trailing `/`' 
-complete -c abbr_path -l help -d 'show help message'
+complete -c abbr_path -n 'test (count (commandline -opc)) -eq 2' -a '(__fish_complete_directories)'
+
+# NAMES
+complete -c abbr_path -n '_abbr_path_completion_allow_switch extra-name'      -l extra-name     -x -d 'extra names: anywhere abbr + every command abbr' -ka '(_abbr_path_completion_names)'
+complete -c abbr_path -n '_abbr_path_completion_allow_switch extra-suffix'    -l extra-suffix   -x -d 'extra suffixes: command abbrs only'              -ka '(_abbr_path_completion_names)'
+complete -c abbr_path -n '_abbr_path_in_list extra-name; or _abbr_path_in_list extra-suffix'           -kxa '(_abbr_path_completion_names)'
+complete -c abbr_path -n '_abbr_path_completion_allow_switch anywhere-regex'  -l anywhere-regex -x -d 'only names matching REGEX get an anywhere abbr'
+complete -c abbr_path -n '_abbr_path_completion_allow_switch suffix-strip-regex' -l suffix-strip-regex -x -d "REGEX removed from names for command abbr suffixes ('_\$' default, '' disables)"
+
+# COMMANDS
+complete -c abbr_path -n '_abbr_path_completion_allow_switch command' -l command -x -d 'add CMD<name> abbrs expanding to `CMD PATH`' -a '(_abbr_path_completion_commands)'
+complete -c abbr_path -n '_abbr_path_in_list command'                             -x -a '(_abbr_path_completion_commands)'
+complete -c abbr_path -n '_abbr_path_completion_allow_switch cd'      -l cd         -d 'shorthand for `--command cd`'
+complete -c abbr_path -n '_abbr_path_completion_allow_switch editor'  -l editor     -d 'add $EDITOR<name> (and ALIAS<name>) abbrs expanding to `$EDITOR PATH`'
+
+# PATH
+complete -c abbr_path -n '_abbr_path_completion_allow_switch tilde'              -l tilde              -d 'replace $HOME in PATH with `~`'
+complete -c abbr_path -n '_abbr_path_completion_allow_switch warn-missing-slash' -l warn-missing-slash -d 'warn when a folder PATH is missing its trailing `/`'
+# LEGACY (v1) switches: only offered once `--add` has been typed, to keep `--<TAB>` uncluttered
+complete -c abbr_path -n '_abbr_path_completion_allow_switch; and string match -q -- "--add*" (commandline -ct)' -l add-cd-abbr     -d '(legacy) same as `--cd`; `=NAME` adds `--extra-suffix NAME`'
+complete -c abbr_path -n '_abbr_path_completion_allow_switch; and string match -q -- "--add*" (commandline -ct)' -l add-editor-abbr -d '(legacy) same as `--editor`; `=NAME` adds `--extra-suffix NAME`'
+complete -c abbr_path -n '_abbr_path_completion_allow_help'                      -l help               -d 'show help message'
 
 # ---------------------------------------------------------------------------------------
 
@@ -78,157 +181,258 @@ complete -c abbr_path -l help -d 'show help message'
 
 # A simple function that creates an abbreviation that expands to a path. The
 # abbreviation can be used anywhere in the command line and will expand to the
-# specified path. The function also includes a help flag that provides usage
-# information and examples.
+# specified path. Companion command abbrs (e.g., `cdf` -> `cd ~/.config/fish/`)
+# can be added with the `--cd`, `--command` and `--editor` switches.
 function abbr_path -d 'creates an abbr named $argv[1], that allows path $argv[2] to be expanded anywhere'
 
-    if set -q ABBR_PATH_DEFAULT_OPTS
-        for arg in $ABBR_PATH_DEFAULT_OPTS
-            not contains $arg $argv
-            and set -fa argv $arg
-        end
+    # ┌─────────┐
+    # │ parsing │
+    # └─────────┘
+    # List switches (`--extra-name`, `--extra-suffix`, `--command`, `--editor`) take every following
+    # value until the next switch, which `argparse` can't express on its own. So the arguments are
+    # first rewritten into one `--switch=value` per value (`__abbr_path_expand_lists`), and then
+    # parsed by `argparse`. Comma separated values (`--command=cd,ls`) are split after parsing.
+    set -l spec help tilde warn-missing-slash cd \
+        'extra-name=+' 'extra-suffix=+' 'command=+' 'editor=*' \
+        'anywhere-regex=!__abbr_path_validate_regex' \
+        'suffix-strip-regex=!__abbr_path_validate_regex' \
+        'add-cd-abbr=*' 'add-editor-abbr=*'
+
+    # $ABBR_PATH_DEFAULT_OPTS is rewritten on its own (so a trailing list switch in it can't take
+    # <NAME> as a value), checked to hold only switches, and parsed first so the call's values win
+    set -l args (__abbr_path_expand_lists $argv | string split0)
+    set -l defaults (__abbr_path_expand_lists $ABBR_PATH_DEFAULT_OPTS | string split0)
+    begin # block scope: this check's `argparse` must not leave $argv or $_flag_* behind
+        argparse -n 'abbr_path ($ABBR_PATH_DEFAULT_OPTS)' --strict-longopts --max-args=0 $spec -- $defaults
+    end
+    or return 1
+
+    argparse -n abbr_path --strict-longopts --max-args=2 $spec -- $defaults $args
+    or return 1
+
+    if set -q _flag_help
+        __abbr_path_help
+        return 0
     end
 
-    argparse --ignore-unknown --strict-longopts 'help' 'add-cd-abbr=*' 'add-editor-abbr=*' 'tilde' 'warn-missing-slash' -- $argv || return 1
+    if test (count $argv) -ne 2
+        echo "abbr_path: expected '<NAME> <PATH>', got: $argv" >&2
+        echo "           (see `abbr_path --help`)" >&2
+        return 1
+    end
 
     set -l name $argv[1]
     set -l path $argv[2]
 
-    if set -q _flag_help
-        echo "abbr_path <ABBR_NAME> <PATH> [...OPTIONS]"
-        echo ""
-        echo "SUMMARY:"
-        echo "   Creates an abbreviation that expands to a path."
-        echo ""
-        echo "OPTIONS:"
-        echo "   --help                    show help message"
-        echo ""
-        echo "   --add-cd-abbr [name?]     creates a abbr for 'cd\$name' to expand to `cd \$path`"
-        echo "                             [name?] value is optional - if none is given then use <ABBR_NAME>"
-        echo ""
-        echo "   --add-editor-abbr [name?] creates a abbr for '\$EDITOR\$name' to expand to `\$EDITOR\$path`"
-        echo "                             [name?] value is optional - if none is given then use <ABBR_NAME>"
-        echo ""
-        echo "   --tilde                   use tilde for absolute path passed in"
-        echo ""
-        echo "   --warn-missing-slash      ensure folders end with trailing '/'"
-        echo ""
-        echo "UNIVERSAL VARIABLES:"
-        echo "   \$ABBR_PATH_EDITOR       prefix value to use \$EDITOR for flag '--add-editor-abbr'"
-        echo ""
-        echo "   \$ABBR_DEFAULT_OPTS      flags to pass to every every `abbr_path` call"
-        echo "                            (IF USED AT ALL, TYPICALLY: `--tilde --warn-missing-slash`)"
-        echo ""
-        echo "EXAMPLE:"
-        echo "   • Create the abbreviation 'f_' that expands to '~/.config/fish/':"
-        echo "     ❯ abbr_path f_ '~/.config/fish/' --add-cd-abbr"
-        echo ""
-        echo "   • Now, typing 'f_' anywhere will expand to '~/.config/fish/'."
-        echo "     ❯ f_<TAB> "
-        echo "     ❯ ~/.config/fish/<CURSOR> "
-        echo ""
-        echo "   • Similiarly, typing 'cdf_' will expand to 'cd ~/.config/fish/'"
-        echo "     ❯ cdf_<TAB>"
-        echo "     ❯ cd ~/.config/fish/<CURSOR>"
-        echo ""
-        echo "   • Using both the Universal Variables"
-        echo "     ❯ # interactive session"
-        echo "     ❯ set -Ux ABBR_PATH_EDITOR nvim"
-        echo "     ❯ set -Ux ABBR_DEFAULT_OPTS --warn-missing-slash --tilde"
-        echo ""
-        echo "     ❯ abbr_path f_cf ~/.config/fish/config.fish --add-editor-abbr=f"
-        echo "       no quoting needed because --tilde"
-        echo ""
-        echo "     ❯ nvimf<TAB> "
-        echo "     ❯ nvim ~/.config/fish/config.fish<CURSOR> "
-        echo ""
-        echo "     ❯ nvimf_cf<TAB> "
-        echo "     ❯ nvim ~/.config/fish/config.fish<CURSOR> "
-        echo ""
-        echo "     ❯ abbr_path f_ ~/.config/fish"
-        echo "       WARNING: '~/.config/fish' is missing trailing '/'"
-        echo ""
-        echo "COMMON USE CASES:"
-        echo "   • Fish folders"
-        echo "     ❯ abbr_path f_ '~/.config/fish/' --add-cd-abbr"
-        echo "     ❯ abbr_path f_cf '~/.config/fish/config.fish'"
-        echo "     ❯ abbr_path f_f '~/.config/fish/functions/'"
-        echo "     ❯ abbr_path f_c '~/.config/fish/completions/'"
-        echo "     ❯ abbr_path f_cd '~/.config/fish/conf.d/'"
-        echo "     ❯ abbr_path f_f,c '~/.config/fish/{functions,completions}/'"
-        echo "     ❯ abbr_path f_c,f '~/.config/fish/{functions,completions}/'"
-        echo ""
-        echo "   • Common software configuration folders"
-        echo "     ❯ abbr_path c_ '~/.config/' --add-cd-abbr"           
-        echo "     ❯ abbr_path d_ '~/.dots/' --add-cd-abbr"             
-        echo "     ❯ abbr_path n_ '~/.config/nvim/' --add-cd-abbr"
-        echo "     ❯ abbr_path t_ '~/.tmux/' --add-cd-abbr"
-        echo "     ❯ abbr_path t_cf '~/.tmux/tmux.conf' --add-editor-abbr"
-        echo ""
-        echo "   • PATH folders"
-        echo "     ❯ abbr_path l_ '~/.local/'"
-        echo "     ❯ abbr_path l_s '~/.local/share/'"
-        echo "     ❯ abbr_path l_sb '~/.local/share/bin/'"
-        echo ""
-        echo "   • Project folders or files"
-        echo "     ❯ abbr_path r_ '~/repos/'"
-        echo "     ❯ abbr_path p_ '~/projects/'"
-        echo "     ❯ abbr_path w_ '~/work/'"
-        echo ""
-        echo "   • Asset locations"
-        echo "     ❯ abbr_path D_ '~/Downloads/' --add-cd-abbr"
-        echo "     ❯ abbr_path P_ '~/Pictures/' --add-cd-abbr"
-        echo "     ❯ abbr_path V_ '~/Videos/' --add-cd-abbr"
-        echo ""
-        echo "HELPFUL KEYBINDING:"
-        echo "     ❯ bind / expand-abbr or self-insert"
-        echo "     ❯ bind space self-insert expand-abbr"
-        echo ""  
-        echo "SEE ALSO:"
-        echo "   • https://github.com/ndonfris/abbr_path.fish"
-        echo "   • https://fishshell.com/docs/current/cmds/abbr.html"
-        return 0
+    # legacy (v1) switches: `--add-cd-abbr[=NAME,...]` == `--cd --extra-suffix NAME,...`
+    #                       `--add-editor-abbr[=NAME,...]` == `--editor --extra-suffix NAME,...`
+    set -q _flag_add_cd_abbr && set -l _flag_cd --cd
+    set -q _flag_add_editor_abbr && set -l _flag_editor $_flag_editor ''
+    set -l _flag_extra_suffix $_flag_extra_suffix $_flag_add_cd_abbr $_flag_add_editor_abbr
+
+    # list switches also take comma separated values (`--command=cd,ls`): split them in place
+    # (a bare `--editor` becomes an empty, but still set, $_flag_editor)
+    for flag in _flag_extra_name _flag_extra_suffix _flag_command _flag_editor
+        set -q $flag && set -f $flag (string split -n -- , $$flag)
     end
 
+    # default: strip one trailing '_' from command abbr suffixes ('' disables stripping)
+    set -ql _flag_suffix_strip_regex || set -l _flag_suffix_strip_regex '_$'
+
+    # ┌──────┐
+    # │ path │
+    # └──────┘
 
     # expand a leading '~' (e.g., quoted '~/.config/') so `test -d` can see the folder
     set -l expanded_path (string replace -r -- '^~(?=/|$)' "$HOME" "$path")
 
     # add '/' if $path doesn't end with it
     if test -d "$expanded_path" && not string match -rq -- '^.*/$' "$path"
-        set -ql _flag_warn_missing_slash
+        set -q _flag_warn_missing_slash
         and echo "Warning: `abbr_path $name $path` missing trailing '/'" >&2
 
         set path "$path/"
     end
 
-    set -ql _flag_tilde && string match -rq "^$HOME" "$path" 
+    set -q _flag_tilde && string match -rq "^$HOME" "$path"
     and set path (string replace -r -- "^$HOME" '~' $path)
 
+    # ┌───────┐
+    # │ names │
+    # └───────┘
+
+    # anywhere abbrs: <NAME> and --extra-name values, filtered by --anywhere-regex
+    set -l anywhere_names
+    for n in $name $_flag_extra_name
+        if test -z "$_flag_anywhere_regex"; or string match -qr -- "$_flag_anywhere_regex" "$n"
+            contains -- $n $anywhere_names || set -a anywhere_names $n
+        end
+    end
+
+    # command abbr suffixes: every name, with the first --suffix-strip-regex match removed
+    # (default '_$', e.g., `f_` -> `cdf`)
+    set -l suffixes
+    for n in $name $_flag_extra_name $_flag_extra_suffix
+        test -n "$_flag_suffix_strip_regex"
+        and set n (string replace -r -- "$_flag_suffix_strip_regex" '' $n)
+        test -n "$n" && not contains -- $n $suffixes && set -a suffixes $n
+    end
+
+    # ┌───────┐
+    # │ abbrs │
+    # └───────┘
+
     # note: most folder expansions should end with trailing '/' character
-    abbr -a $name --set-cursor --position=anywhere -- $path%
+    for n in $anywhere_names
+        abbr -a $n --set-cursor --position=anywhere -- $path%
+    end
 
-    # strip one trailing '_' for the companion abbrs (e.g., `f_` -> `cdf`)
-    set -l short_name (string replace -r -- '_$' '' $name)
+    set -q _flag_cd && set -p _flag_command cd
+    for cmd in $_flag_command
+        __abbr_path_add_prefixed $cmd $cmd $path $suffixes
+    end
 
-    set -ql _flag_add_cd_abbr
-    and __abbr_path_add_prefixed cd $path $short_name $_flag_add_cd_abbr
-
-    # first non-empty value of: $ABBR_PATH_EDITOR, $EDITOR, nvim
-    set -l editor (string match -r -- '.+' $ABBR_PATH_EDITOR $EDITOR nvim)[1]
-
-    set -ql _flag_add_editor_abbr
-    and __abbr_path_add_prefixed $editor $path $short_name $_flag_add_editor_abbr
+    if set -q _flag_editor
+        # first non-empty value of: $ABBR_PATH_EDITOR, $EDITOR, nvim
+        set -l editor (string match -r -- '.+' $ABBR_PATH_EDITOR $EDITOR nvim)[1]
+        for prefix in $editor $_flag_editor
+            __abbr_path_add_prefixed $prefix $editor $path $suffixes
+        end
+    end
 
     return 0
 end
 
-# creates an abbr `$prefix$name` that expands to `$prefix $path`, for each name in $argv[3..]
-# (empty names are skipped, e.g., from a bare `--add-cd-abbr`)
-function __abbr_path_add_prefixed -a prefix path -d "helper to `abbr_path` plugin `ndonfris/abbr_path.fish`"
-    for name in $argv[3..]
-        test -n "$name" && abbr -a $prefix$name --set-cursor -- $prefix $path%
+# Rewrites space separated list values into one `--switch=value` token each, for `argparse`:
+# >_ __abbr_path_expand_lists f_ ~/ --command cd ls --tilde --editor v
+#    f_ ~/ --command=cd --command=ls --tilde --editor --editor=v
+# A bare `--editor` is kept (it turns the editor abbrs on), the value after a regex switch is passed
+# through untouched (it may be '' or start with '-'), and so is everything after `--`.
+# Prints NUL separated tokens (read them back with `string split0`).
+function __abbr_path_expand_lists -d "helper to `abbr_path` plugin `ndonfris/abbr_path.fish`"
+    set -l list ''
+    set -l i 0
+    while test $i -lt (count $argv)
+        set i (math $i + 1)
+        set -l tok $argv[$i]
+        if test "$tok" = --
+            printf '%s\0' $argv[$i..]
+            return 0
+        else if string match -q -- '-*' "$tok"
+            set list ''
+            switch $tok
+                case --extra-name --extra-suffix --command
+                    set list $tok
+                    continue
+                case --editor
+                    set list $tok
+                case --anywhere-regex --suffix-strip-regex
+                    printf '%s\0' $tok
+                    set i (math $i + 1)
+                    set -q argv[$i] || continue
+                    set tok $argv[$i]
+            end
+            printf '%s\0' $tok
+        else if test -n "$list"
+            printf '%s\0' "$list=$tok"
+        else
+            printf '%s\0' $tok
+        end
     end
+end
+
+# `argparse` validator for `--anywhere-regex`/`--suffix-strip-regex` values
+function __abbr_path_validate_regex -d "helper to `abbr_path` plugin `ndonfris/abbr_path.fish`" --no-scope-shadowing
+    string match -qr -- "$_flag_value" '' 2>/dev/null
+    test $status -le 1 && return 0
+    echo "abbr_path: invalid '--$_flag_name' regex '$_flag_value'" >&2
+    return 1
+end
+
+# creates an abbr `$prefix$name` that expands to `$command $path`, for each name in $argv[4..]
+function __abbr_path_add_prefixed -a prefix command path -d "helper to `abbr_path` plugin `ndonfris/abbr_path.fish`"
+    for name in $argv[4..]
+        abbr -a $prefix$name --set-cursor -- $command $path%
+    end
+end
+
+function __abbr_path_help -d "helper to `abbr_path` plugin `ndonfris/abbr_path.fish`"
+    echo "abbr_path <NAME> <PATH> [...OPTIONS]"
+    echo ""
+    echo "SUMMARY:"
+    echo "   Creates an abbreviation <NAME> that expands to <PATH> anywhere in the commandline,"
+    echo "   plus optional companion command abbrs (e.g., 'cdNAME' -> 'cd PATH')."
+    echo ""
+    echo "   List options take every following value until the next switch, or comma separated"
+    echo "   values via '--option=a,b'. Command abbrs strip one trailing '_' from each name"
+    echo "   (see '--suffix-strip-regex')."
+    echo ""
+    echo "NAMES:"
+    echo "   --extra-name NAME...     extra names: anywhere abbr + every command abbr suffix"
+    echo "   --extra-suffix NAME...   extra command abbr suffixes only (no anywhere abbr)"
+    echo "   --anywhere-regex REGEX   only names matching REGEX get an anywhere abbr"
+    echo "                            (the rest are still used for command abbrs)"
+    echo "   --suffix-strip-regex REGEX"
+    echo "                            REGEX removed from each name to make its command abbr suffix"
+    echo "                            (default: '_\$', one trailing '_'; '' disables stripping)"
+    echo ""
+    echo "COMMANDS:"
+    echo "   --command CMD...         'CMD<name>' expands to 'CMD PATH', for every name"
+    echo "   --cd                     shorthand for '--command cd'"
+    echo "   --editor [ALIAS...]      '\$EDITOR<name>' expands to '\$EDITOR PATH', and so does"
+    echo "                            'ALIAS<name>' for every ALIAS given"
+    echo ""
+    echo "PATH:"
+    echo "   --tilde                  replace \$HOME in PATH with '~'"
+    echo "   --warn-missing-slash     warn when a folder PATH is missing its trailing '/'"
+    echo ""
+    echo "   --help                   show this help message"
+    echo ""
+    echo "LEGACY:"
+    echo "   --add-cd-abbr[=NAME,...]      same as '--cd --extra-suffix NAME,...'"
+    echo "   --add-editor-abbr[=NAME,...]  same as '--editor --extra-suffix NAME,...'"
+    echo ""
+    echo "UNIVERSAL VARIABLES:"
+    echo "   \$ABBR_PATH_EDITOR        editor used by '--editor' (default: \$EDITOR, then nvim)"
+    echo "   \$ABBR_PATH_DEFAULT_OPTS  options for every 'abbr_path' call (call options win)"
+    echo "                            (TYPICALLY: '--tilde --warn-missing-slash')"
+    echo ""
+    echo "EXAMPLES:"
+    echo "   ❯ abbr_path f_ '~/.config/fish/' --cd"
+    echo "     f_<TAB>   ->  ~/.config/fish/"
+    echo "     cdf<TAB>  ->  cd ~/.config/fish/"
+    echo ""
+    echo "   ❯ abbr_path f_cf '~/.config/fish/config.fish' --editor v --extra-suffix f"
+    echo "     nvimf_cf<TAB>, nvimf<TAB>, vf_cf<TAB>, vf<TAB>  ->  nvim ~/.config/fish/config.fish"
+    echo ""
+    echo "   ❯ abbr_path f_ '~/.config/fish/' --command cd ls --extra-name fish --extra-suffix do"
+    echo "     anywhere:  f_  fish"
+    echo "     command:   cdf  cdfish  cddo  lsf  lsfish  lsdo"
+    echo ""
+    echo "   ❯ abbr_path do_ ~/Downloads --command cd ls --extra-name do --anywhere-regex '_\$' --suffix-strip-regex ''"
+    echo "   ❯ abbr_path do_ ~/Downloads --command cd ls --extra-suffix do --suffix-strip-regex ''  # same"
+    echo "     anywhere:  do_"
+    echo "     command:   cddo  cddo_  lsdo  lsdo_"
+    echo ""
+    echo "   ❯ set -Ux ABBR_PATH_DEFAULT_OPTS --tilde --warn-missing-slash --anywhere-regex '_|^[^A-Z]*[A-Z][^A-Z]*\$'"
+    echo "     # only names with an '_', or exactly one uppercase letter, expand anywhere"
+    echo "     # e.g., '--extra-name fish F' -> 'F' expands anywhere, 'fish' is command-only"
+    echo ""
+    echo "COMMON USE CASES:"
+    echo "   ❯ abbr_path f_   '~/.config/fish/' --cd"
+    echo "   ❯ abbr_path f_cf '~/.config/fish/config.fish' --editor --extra-suffix f"
+    echo "   ❯ abbr_path f_f  '~/.config/fish/functions/' --cd --extra-suffix ff"
+    echo "   ❯ abbr_path n_   '~/.config/nvim/' --cd"
+    echo "   ❯ abbr_path D_   '~/Downloads/' --cd"
+    echo "   ❯ abbr_path r_   '~/repos/'"
+    echo ""
+    echo "HELPFUL KEYBINDING:"
+    echo "   ❯ bind / expand-abbr or self-insert"
+    echo "   ❯ bind space self-insert expand-abbr"
+    echo ""
+    echo "SEE ALSO:"
+    echo "   • https://github.com/ndonfris/abbr_path.fish"
+    echo "   • https://fishshell.com/docs/current/cmds/abbr.html"
 end
 
 function _abbr_path_uninstall --on-event abbr_path_uninstall

@@ -1,0 +1,12 @@
+#!/bin/sh
+# Regenerate cmdsync directives (README.md's `abbr_path --help` usage block) and `git add` the
+# files that changed, before every commit. `--staged` refuses a file with unstaged changes, so
+# stage README.md fully (or stash the rest) if it reports one.
+#
+# No cmdsync.json: the settings are the flags below (git runs hooks from the repo root):
+#   README.md       the only file scanned for directives
+#   --command fish  the only command a directive may run
+#
+# Enable once per clone (overrides a global core.hooksPath for this repo only):
+#   git config core.hooksPath .githooks
+exec npx --yes cmdsync --staged --command fish README.md
